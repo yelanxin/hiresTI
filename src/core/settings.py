@@ -1,3 +1,4 @@
+import copy
 import json
 import logging
 import os
@@ -247,7 +248,7 @@ def _as_str(value: Any, default: str) -> str:
 
 
 def _as_int(value: Any, default: int, minimum: Optional[int] = None, maximum: Optional[int] = None) -> int:
-    if not isinstance(value, int):
+    if isinstance(value, bool) or not isinstance(value, int):
         return default
     if minimum is not None and value < minimum:
         return default
@@ -318,7 +319,7 @@ def _as_int_dict(
     for k, v in value.items():
         if not isinstance(k, str) or not k:
             continue
-        if not isinstance(v, int):
+        if isinstance(v, bool) or not isinstance(v, int):
             continue
         if v < minimum or v > maximum:
             continue
@@ -359,7 +360,7 @@ def normalize_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
         normalized["viz_bar_count"] = DEFAULT_SETTINGS["viz_bar_count"]
     # Current profile options: Gentle/Soft/Dynamic/Extreme/Insane => 0..4
     raw_viz_profile = raw.get("viz_profile")
-    if isinstance(raw_viz_profile, int) and raw_settings_version < 4:
+    if isinstance(raw_viz_profile, int) and not isinstance(raw_viz_profile, bool) and raw_settings_version < 4:
         raw_viz_profile += 1
     normalized["viz_profile"] = _as_int(raw_viz_profile, DEFAULT_SETTINGS["viz_profile"], minimum=0, maximum=4)
     # Current effect options after removing Radial, legacy Fall, Pro Bars,
@@ -368,7 +369,7 @@ def normalize_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
     # and the appended optional GL Dots slot:
     # 25 entries => 0..24
     raw_viz_effect = raw.get("viz_effect")
-    if isinstance(raw_viz_effect, int):
+    if isinstance(raw_viz_effect, int) and not isinstance(raw_viz_effect, bool):
         if raw_settings_version < 1 and raw_viz_effect >= 6:
             # Legacy shift: old list contained Radial at index 5.
             raw_viz_effect -= 1
@@ -464,18 +465,18 @@ def normalize_settings(raw: Optional[dict[str, Any]]) -> dict[str, Any]:
 
 def load_settings(path: str) -> dict[str, Any]:
     if not os.path.exists(path):
-        return dict(DEFAULT_SETTINGS)
+        return copy.deepcopy(DEFAULT_SETTINGS)
 
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
     except Exception as e:
         logger.warning("Failed to load settings from %s: %s", path, e)
-        return dict(DEFAULT_SETTINGS)
+        return copy.deepcopy(DEFAULT_SETTINGS)
 
     if not isinstance(data, dict):
         logger.warning("Settings file %s is not a valid dict", path)
-        return dict(DEFAULT_SETTINGS)
+        return copy.deepcopy(DEFAULT_SETTINGS)
     return normalize_settings(data)
 
 
